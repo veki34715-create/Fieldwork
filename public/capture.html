@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light">
+  <title>Request a quote | Fieldwork</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/capture.css">
+  <script type="module" src="/capture.js"></script>
+</head>
+<body class="capture-page">
+  <a class="capture-skip" href="#capture-main">Skip to request form</a>
+  <header class="capture-masthead">
+    <a class="fw-brand" href="#capture-main" aria-label="Fieldwork inquiry form"><svg aria-hidden="true" viewBox="0 0 28 28" width="28" height="28"><path d="M14 1.5 26.5 14 14 26.5 1.5 14Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m14 4 2.45 7.55L24 14l-7.55 2.45L14 24l-2.45-7.55L4 14l7.55-2.45L14 4Z" fill="currentColor"/></svg><span>Fieldwork</span></a>
+    <p>Business inquiries</p>
+  </header>
+  <main class="capture-main" id="capture-main" tabindex="-1">
+    <div class="capture-note capture-load" id="form-load" role="status" aria-live="polite" aria-atomic="true">Loading request form…</div>
+    <noscript><p class="capture-note">This request form needs JavaScript. Enable it and reload the page to continue.</p></noscript>
+    <section class="capture-shell" id="form-shell" hidden aria-labelledby="form-title">
+      <div class="capture-note capture-preview" id="form-preview" hidden>
+        <strong>Preview only</strong>
+        <p>Try the form as a visitor. This preview cannot send or save a request.</p>
+      </div>
+      <div class="capture-frame">
+        <aside class="capture-intro" aria-labelledby="form-title">
+          <div class="capture-index"><span aria-hidden="true"></span><span id="form-business">Business inquiry</span></div>
+          <h1 id="form-title">Request a quote</h1>
+          <p id="form-description">Tell us what you need and how to reach you.</p>
+          <div class="capture-aside-foot">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 14v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <p id="form-data-note">Your contact details go only to the business receiving this request.</p>
+          </div>
+        </aside>
+        <div class="capture-card">
+          <form id="request-form" method="post" novalidate>
+            <ol class="capture-progress" aria-label="Request progress">
+              <li id="progress-project" aria-current="step"><span>01</span> Project details</li>
+              <li id="progress-contact"><span>02</span> Your details</li>
+            </ol>
+            <div class="capture-form-error" id="request-error" role="alert" hidden></div>
+            <section id="step-project" aria-labelledby="project-title">
+              <h2 id="project-title" tabindex="-1">What can we help with?</h2>
+              <p class="capture-step-description">Share a few details so the business can respond to the right request.</p>
+              <div id="project-fields" class="capture-fields"></div>
+              <div class="capture-actions"><button class="capture-button" type="button" id="request-next">Continue <span aria-hidden="true">→</span></button></div>
+            </section>
+            <section id="step-contact" aria-labelledby="contact-title" hidden>
+              <h2 id="contact-title" tabindex="-1">How can we reach you?</h2>
+              <p class="capture-step-description">Use an address you check so you don’t miss a reply.</p>
+              <div id="contact-fields" class="capture-fields"></div>
+              <div id="consent-fields"></div>
+              <div class="capture-trap" aria-hidden="true"><label for="request-website">Leave this blank</label><input id="request-website" type="text" name="website" autocomplete="off" tabindex="-1"></div>
+              <div class="capture-actions capture-actions-split">
+                <button class="capture-back" type="button" id="request-back"><span aria-hidden="true">←</span> Back</button>
+                <button class="capture-button" type="submit" id="request-submit">Send request <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+          </form>
+          <section class="capture-receipt" id="request-receipt" aria-labelledby="receipt-title" tabindex="-1" hidden>
+            <div class="capture-confirm-mark" aria-hidden="true">✓</div>
+            <p class="capture-receipt-label" id="receipt-label">Confirmation</p>
+            <h2 id="receipt-title">Request received.</h2>
+            <p id="receipt-description"></p>
+            <button type="button" class="capture-back" id="preview-restart" hidden><span aria-hidden="true">←</span> Restart preview</button>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="capture-footer"><span>Forms by Fieldwork</span><span>Made for real requests.</span></footer>
+</body>
+</html>

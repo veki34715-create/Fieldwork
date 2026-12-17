@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Open-source lead generation for service businesses. Run your own local workspace, research companies and collect opt-in inquiries without a Fieldwork account or subscription.">
+  <meta name="theme-color" content="#f8f6f0">
+  <title>Fieldwork — Find your next good lead</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/home.css">
+  <script src="/home.js" defer></script>
+</head>
+<body>
+  <a class="fw-skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="fw-brand" href="/" aria-label="Fieldwork home"><svg aria-hidden="true" viewBox="0 0 28 28" width="28" height="28"><path d="M14 1.5 26.5 14 14 26.5 1.5 14Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m14 4 2.45 7.55L24 14l-7.55 2.45L14 24l-2.45-7.55L4 14l7.55-2.45L14 4Z" fill="currentColor"/></svg><span>Fieldwork</span></a>
+      <nav aria-label="Main navigation">
+        <a class="nav-quiet" href="#how">How it works</a>
+        <a class="nav-quiet" href="/app?demo=1">See the demo</a>
+        <a class="nav-workspace" href="/app">Open workspace <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="frame hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="index-dot" aria-hidden="true"></span> OPEN SOURCE · NO SIGNUP · NO SUBSCRIPTION</p>
+        <h1 id="hero-title">Find your next<br><em>good lead.</em></h1>
+        <p class="hero-intro">Describe what you do. Research businesses you could help, and give interested customers a clear way to reach you.</p>
+
+        <form class="brief" action="/app" id="start">
+          <label for="business-brief">What do you do?</label>
+          <textarea id="business-brief" rows="3" maxlength="800" aria-describedby="brief-help brief-error" placeholder="I design websites for independent restaurants in Croatia. Projects usually start at €600." required></textarea>
+          <div class="brief-footer">
+            <p class="brief-help" id="brief-help">Include what you offer and who it’s for.</p>
+            <button type="submit" class="fw-button">Build my lead brief <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="brief-error" id="brief-error" role="alert" hidden></p>
+        </form>
+
+        <div class="examples" aria-label="Example descriptions">
+          <span>Try an example</span>
+          <button type="button" class="example" data-example="studio">Web studio <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="example" data-example="landscape">Landscaper <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="example" data-example="coach">Career coach <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <a class="mobile-demo" href="/app?demo=1">See the demo <span aria-hidden="true">→</span></a>
+        <noscript><p class="noscript-note">JavaScript is required to carry your description into the workspace.</p></noscript>
+      </div>
+
+      <figure class="specimen">
+        <div class="specimen-register"><span>FIELD GUIDE</span><span>PLATE 01 <i></i> FIND YOUR FIT</span></div>
+        <div class="plate">
+          <img src="/assets/signal-map.svg" width="660" height="530" alt="" fetchpriority="high">
+          <div class="plate-card" aria-hidden="true">
+            <div class="plate-card-head"><span class="status-point"></span> NEW INQUIRY <span>01</span></div>
+            <strong>Restaurant website</strong>
+            <div class="plate-card-foot"><span>BUDGET · €1,200</span><span>GOOD FIT</span></div>
+          </div>
+        </div>
+        <figcaption><span>01 / A clearer path to good leads.</span><span>Illustration · Sample inquiry</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="frame workflow" id="how" aria-labelledby="how-title">
+      <div class="section-caption"><span><span class="index-dot" aria-hidden="true"></span> THE FIELD GUIDE</span><span>01 / 03</span></div>
+      <div class="workflow-inner">
+        <div class="workflow-intro">
+          <h2 id="how-title">Two ways to find<br><em>a good fit.</em></h2>
+          <p>Start with the same brief. Research businesses that match it, or share a page for people who already want to talk.</p>
+        </div>
+        <ol class="steps">
+          <li><span class="step-index" aria-hidden="true">01</span><div><h3>Describe your offer</h3><p>Say what you sell and who you help. Review your audience and region before looking for prospects or making an inquiry page.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">02</span><div><h3>Research businesses</h3><p>Connect Brave Search to see potential customers, public sources and reasons they might fit. A match is not a sign that they want to buy.</p></div></li>
+          <li><span class="step-index" aria-hidden="true">03</span><div><h3>Capture real inquiries</h3><p>Test your form locally, then set up a public form link to share with clients. Review their answers, add notes and decide how to reply.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="inbox-band" aria-labelledby="inbox-title">
+      <div class="frame inbox-band-inner">
+        <div class="inbox-copy">
+          <p class="eyebrow"><span class="index-dot" aria-hidden="true"></span> LESS BACK-AND-FORTH</p>
+          <h2 id="inbox-title">Know what they need<br><em>before you reply.</em></h2>
+          <p>Instead of a line that says “How much?”, get the details you actually use to decide whether to take a project.</p>
+          <a class="light-link" href="/app?demo=1">Explore the sample workspace <span aria-hidden="true">→</span></a>
+        </div>
+        <article class="lead-slip" aria-label="Illustrative inquiry, not a real lead">
+          <div class="slip-header"><span>THE INQUIRY DESK</span><span>SAMPLE</span></div>
+          <h3>A new site for a neighborhood bistro</h3>
+          <dl><div><dt>Service</dt><dd>Restaurant website</dd></div><div><dt>Budget</dt><dd>€1,200</dd></div><div><dt>Timing</dt><dd>Within one month</dd></div></dl>
+          <p class="slip-note"><span class="status-point"></span> Fits the service and budget in the example brief.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="frame questions" aria-labelledby="questions-title">
+      <div class="section-caption"><span><span class="index-dot" aria-hidden="true"></span> BEFORE YOU SHARE</span><span>02 / 03</span></div>
+      <div class="questions-inner">
+        <h2 id="questions-title">Good to know.</h2>
+        <div class="faq-list">
+          <details><summary>What can I use without an account?</summary><p>Run Fieldwork on your computer, draft forms, test submissions, manage inquiries and export CSV files. No Fieldwork account, subscription or API key is needed. Optional services such as live search and Gmail require their own setup and may have separate costs.</p></details>
+          <details><summary>Where do the leads come from?</summary><p>With live search enabled, Discover shows possible prospects backed by public sources. Inquiries are different: they come from people who choose to submit your form. Fieldwork doesn’t send outreach to companies in Discover.</p></details>
+          <details><summary>How do I share my form?</summary><p>Local links work only on this computer. Follow the README to set up a separate HTTPS address for public forms. Keep the workspace private and Fieldwork running to receive inquiries. You can then share the public link from your website or social profile.</p></details>
+          <details><summary>Where does AI help?</summary><p>When a local AI model is connected, Fieldwork drafts your inquiry page and questions from your brief. Without one, you start from an editable template.</p></details>
+          <details><summary>Can I reply through Gmail?</summary><p>Yes. Connect your own mailbox to prepare replies to labeled messages from existing inquiries. You can edit each reply and save it as a draft. Fieldwork sends only the individual reply you review and approve.</p></details>
+          <details><summary>Can I edit what customers see?</summary><p>Yes. Review the draft, adjust the copy and questions to match your business, then share when you’re ready.</p></details>
+          <details><summary>Will I get leads as soon as I create a page?</summary><p>Creating a page gives you a place to send interested people. Fieldwork helps qualify the inquiries that come in, but it does not bring traffic by itself.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame final-cta" aria-labelledby="final-title">
+      <p class="eyebrow"><span class="index-dot" aria-hidden="true"></span> START WITH WHAT YOU ALREADY DO</p>
+      <h2 id="final-title">Give good leads a way in.</h2>
+      <a class="fw-button" href="#start">Describe your business <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+
+  <footer class="frame footer">
+    <a class="fw-brand" href="/" aria-label="Fieldwork home"><svg aria-hidden="true" viewBox="0 0 28 28" width="24" height="24"><path d="M14 1.5 26.5 14 14 26.5 1.5 14Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m14 4 2.45 7.55L24 14l-7.55 2.45L14 24l-2.45-7.55L4 14l7.55-2.45L14 4Z" fill="currentColor"/></svg><span>Fieldwork</span></a>
+    <p>Self-hosted lead generation · MIT License</p>
+    <a href="/app">Workspace <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </footer>
+</body>
+</html>

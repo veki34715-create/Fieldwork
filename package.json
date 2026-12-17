@@ -1,0 +1,24 @@
+{
+  "name": "fieldwork-leads",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "A self-hosted lead workspace with inquiry forms, prospect research and approval-only Gmail replies.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/veki34715-create/Fieldwork.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs",
+    "dev": "node server/dev.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
