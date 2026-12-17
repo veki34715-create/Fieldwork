@@ -264,3 +264,5 @@ summary { cursor:pointer; font-size:.875rem; font-weight:650; color:var(--blue);
 .gmail-envelope dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .gmail-reply-preview{max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;border:1px solid var(--line);border-radius:.5rem}
 @media(max-width:740px){.gmail-section{grid-template-columns:minmax(0,1fr)}}
+.outreach-card{border-top:1px solid var(--line);margin-top:1.6rem;padding-top:1.4rem}
+.outreach-card .field,.outreach-card textarea,.outreach-card input{min-width:0}

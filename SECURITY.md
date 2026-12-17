@@ -10,6 +10,8 @@ Fieldwork is a local, single-workspace app, not an authenticated team service. T
 - Only enable optional integrations you need. [Gmail](docs/GMAIL.md) grants broad mailbox permissions. The app restricts its use to labeled inquiries and requires a separate approval to send each reply, but cannot protect you if the local computer or OAuth credentials are compromised.
 - Use current Node.js security updates and review dependency changes. Do not paste secrets into setup issues, public code, screenshots or URLs.
 
+Research keys entered in the UI are never returned or written to disk. Protect the local browser and running process. Search results and AI output cannot call Gmail. Only a single-use, session-bound approval for the exact sender, company-domain recipient, subject and body can initiate a send. No automatic follow-ups or retries of ambiguous sends. The duplicate guard retains a keyed recipient digest and an attempt marker, not the outgoing body.
+
 ## Data handling
 
 Keep `.env`, Google client secrets, provider tokens, database files and sidecars, logs, backups and exports private. Gmail credentials and stored reply proposals are encrypted at rest; campaign text, inquiry data, notes and CSV files are **not** encrypted by Fieldwork. Restrict filesystem permissions, encrypt your storage and secure backups separately. A database backup with its encryption key can expose mailbox credentials. On shared or lost devices, remove access in Google and rotate credentials from a trusted device.

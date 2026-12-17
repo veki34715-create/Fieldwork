@@ -42,6 +42,10 @@ Fieldwork checks up to 12 of the latest labeled inbox threads from the past seve
 - **Connection failed:** Check the exact redirect URI, test user and both Google permissions. Use the same browser and owner address throughout. If Google expires or revokes the grant, disconnect and reconnect.
 - **Preview rejected:** Reopen the current thread. If the recipient or latest message changed, review what happened in Gmail before considering another reply.
 
+## First introductions from Discover
+
+The separate Discover composer supports one approved introduction at a time for company-domain business contacts you have permission to email. It cannot approve a batch or reply automatically. The same Google compose scope is used, with a different single-use preview, a five-attempt rolling daily cap and a persistent duplicate guard under the current encryption key. Uncertain sends require a manual check in Gmail Sent. See [AI prospect outreach](../README.md#ai-prospect-outreach).
+
 ## Privacy and release limits
 
 The default reply uses a template. To use your configured loopback model for suggestions, set `FIELDWORK_GMAIL_LOCAL_AI=1`. This sends a service name and up to 500 characters of an email excerpt to that local runtime. Check the runtime's network behavior and your authority to process email first. AI output is untrusted; it cannot approve sending. Fieldwork does not use this content for model training or Brave Search.

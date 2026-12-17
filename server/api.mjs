@@ -1,3 +1,4 @@
+import { createOutreach } from './outreach.mjs';
 import express from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { draftCampaign } from './assist.mjs';
@@ -233,7 +234,7 @@ function sampleWorkspace() {
 }
 
 export function createApi({
-  store, publicOrigin, secureCookies = false, liveDailyLimit = 20, gmail, mode = 'local', intakeOrigin = null,
+  store, publicOrigin, secureCookies = false, liveDailyLimit = 20, gmail, mode = 'local', intakeOrigin = null, researchOptions,
 }) {
   if (!['local', 'intake', 'preview'].includes(mode)) throw new Error('Unrecognized Fieldwork listener mode.');
   // Intake must reject legacy data too: an old published form is not consent
@@ -243,6 +244,9 @@ export function createApi({
   const take = rateLimits();
   let aiBusy = 0;
   let searchBusy = 0;
+  const research=mode==='local'?createOutreach(researchOptions):null;
+  const searchTransport=researchOptions?.searchTransport;
+  let outreachDraftBusy=false;
   const cookies = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
   function limit(req, res, scope, max, windowMs, identity) {
     const retry = take(`${scope}:${identity || req.socket.remoteAddress || 'local'}`, max, windowMs);
@@ -319,6 +323,7 @@ export function createApi({
 
   function endSession(req) {
     if (!req.user) return;
+    research?.clear(req.tokenHash);
     store.deleteSession(req.tokenHash);
     if (req.user.demo) store.deleteDemo(req.user.id);
   }
@@ -427,7 +432,8 @@ export function createApi({
     const campaign = campaignFor(req, data.campaignId);
     limit(req, res, 'discover', 3, 60_000, req.user.id);
     const mode = req.user.demo ? 'demo' : 'live';
-    const paidSearch = mode === 'live' && Boolean(process.env.BRAVE_SEARCH_API_KEY?.trim());
+    const sessionKey=mode==='live'?research?.key(req.tokenHash):undefined;
+    const paidSearch=mode==='live'&&Boolean(sessionKey||process.env.BRAVE_SEARCH_API_KEY?.trim());
     if (paidSearch && searchBusy) {
       res.set('Retry-After', '5');
       throw new ApiError(503, 'SEARCH_BUSY', 'Discovery is busy. Try again shortly.');
@@ -445,7 +451,8 @@ export function createApi({
           throw new ApiError(429, 'SEARCH_DAILY_LIMIT', 'This server has reached its daily web search allowance.');
         }
       }
-      results = await discover({ business, offer: offer || brief, audience, region }, { mode });
+      results = await discover({ business, offer: offer || brief, audience, region }, {mode,searchKey:sessionKey,expanded:Boolean(sessionKey), ...(searchTransport&&{fetchImpl:searchTransport})});
+      if(mode==='live'&&research)Object.assign(results,await research.rank(req.tokenHash,campaign,results.prospects));
     } catch (error) {
       if (typeof error?.code === 'string' && /^[A-Z_]{1,48}$/u.test(error.code)) {
         const status = error.statusCode || error.status;
@@ -455,6 +462,9 @@ export function createApi({
       }
       throw error;
     } finally { if (paidSearch) searchBusy -= 1; }
+    if(mode==='live'&&research&&store.findSession(req.tokenHash)?.id===req.user.id){
+      results.searchId=research.cache(req.tokenHash,campaign.id,results.prospects);
+    }
     res.json(results);
   });
 
@@ -491,6 +501,58 @@ export function createApi({
     try { await fn(req,res); }
     catch(e){if(e.code==='GMAIL')throw new ApiError(e.status,'GMAIL',e.message);throw e;}
   };
+  if(research){
+    const ownerOnly=(req,_res,next)=>{
+      if(!req.user)throw new ApiError(401,'SESSION_ENDED','Reopen the workspace.');
+      if(req.user.demo)throw new ApiError(403,'DEMO','Live providers are disabled in demo mode.');
+      next();
+    };
+    const protect=work=>async(req,res)=>{
+      try{await work(req,res);}catch(e){
+        if(['OUTREACH','GMAIL'].includes(e.code))throw new ApiError(e.status,e.code,e.message);
+        throw e;
+      }
+    };
+    const selection=(req,data)=>{
+      const campaign=campaignFor(req,data.campaignId);
+      return {campaign,prospect:research.select(req.tokenHash,campaign.id,data.searchId,data.index)};
+    };
+    router.get('/research/settings',ownerOnly,(req,res)=>res.json(research.settings(req.tokenHash)));
+    router.post('/research/settings',ownerOnly,protect((req,res)=>{
+      limit(req,res,'provider-config',15,60_000,req.user.id);
+      res.json(research.configure(req.tokenHash,keys(req.body,['searchKey','aiKey','model'],'provider settings')));
+    }));
+    router.post('/research/disconnect',ownerOnly,(req,res)=>{
+      keys(req.body,[],'the clear request');
+      research.clear(req.tokenHash);res.json({cleared:true});
+    });
+    router.post('/research/draft',ownerOnly,protect(async(req,res)=>{
+      const data=keys(req.body,['campaignId','searchId','index'],'draft request');
+      const {campaign,prospect}=selection(req,data);
+      if(!research.canDraft(req.tokenHash))throw new ApiError(400,'OUTREACH','Add a Claude API key and model in Local setup first.');
+      limit(req,res,'outreach-draft',12,60*60_000,req.user.id);
+      if(outreachDraftBusy)throw new ApiError(429,'OUTREACH','A draft is already being generated.');
+      outreachDraftBusy=true;
+      try{
+        const draft=await research.draft(req.tokenHash,campaign,prospect);
+        if(store.findSession(req.tokenHash)?.id!==req.user.id)throw new ApiError(401,'SESSION_ENDED','Reopen the workspace.');
+        res.json({draft});
+      }finally{outreachDraftBusy=false;}
+    }));
+    if(gmail){
+      router.post('/research/review',ownerOnly,protect((req,res)=>{
+        const data=keys(req.body,['campaignId','searchId','index','to','subject','body','permission'],'outreach review');
+        const {prospect}=selection(req,data);
+        limit(req,res,'outreach-review',16,60*60_000,req.user.id);
+        res.json(gmail.prepareOutreach(req.user.id,req.tokenHash,data,prospect));
+      }));
+      router.post('/research/send',ownerOnly,protect(async(req,res)=>{
+        const {approval}=keys(req.body,['approval'],'outreach approval');
+        limit(req,res,'outreach-send',10,60*60_000,req.user.id);
+        res.json(await gmail.sendOutreach(req.user.id,req.tokenHash,approval));
+      }));
+    }
+  }
   if(gmail && mode === 'local'){
     router.get('/gmail',gmailOwner,gm((req,res)=>res.json({mail:gmail.summary(req.user.id),drafts:gmail.list(req.user.id)})));
     router.post('/gmail/connect',gmailOwner,gm((req,res)=>res.json({url:gmail.authorization(req.user.id,req.tokenHash,requestOrigin(req,publicOrigin))})));

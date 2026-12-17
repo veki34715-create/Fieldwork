@@ -81,6 +81,13 @@ export function createStore(location = ':memory:') {
       PRIMARY KEY(owner,message)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS gmail_queue_recent ON gmail_queue(owner,created DESC);
+    CREATE TABLE IF NOT EXISTS outreach_attempts (
+      owner TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      recipient_hash TEXT NOT NULL, created INTEGER NOT NULL,
+      state TEXT NOT NULL CHECK(state IN ('uncertain','sent')),
+      PRIMARY KEY(owner,recipient_hash)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS outreach_daily ON outreach_attempts(owner,created);
     CREATE TABLE IF NOT EXISTS provider_budget (
       utc_day TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, used INTEGER NOT NULL CHECK(used > 0)
     ) STRICT;
@@ -236,6 +243,16 @@ export function createStore(location = ':memory:') {
     deleteDemo(id) {
       if (id) statements.deleteDemo.run(id);
     },
+    getOutreachAttempt: (owner,hash) => db.prepare('SELECT state FROM outreach_attempts WHERE owner=? AND recipient_hash=?').get(owner,hash),
+    reserveOutreachAttempt(owner,hash,time=Date.now()) {
+      return transaction(() => {
+        if(db.prepare('SELECT 1 FROM outreach_attempts WHERE owner=? AND recipient_hash=?').get(owner,hash))return 'duplicate';
+        if(db.prepare('SELECT count(*) AS n FROM outreach_attempts WHERE owner=? AND created>=?').get(owner,time-86400000).n>=5)return 'limit';
+        db.prepare("INSERT INTO outreach_attempts VALUES(?,?,?,'uncertain')").run(owner,hash,time);
+        return 'reserved';
+      });
+    },
+    confirmOutreachAttempt: (owner,hash) => db.prepare("UPDATE outreach_attempts SET state='sent' WHERE owner=? AND recipient_hash=?").run(owner,hash),
     reserveLiveDiscovery(limit, time = Date.now()) {
       if (limit <= 0) return false;
       const day = new Date(time).toISOString().slice(0, 10);

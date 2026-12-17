@@ -133,6 +133,43 @@ const pageUrl = () => (!owner.demo && intakeOrigin || location.origin)+formPath(
 const copyLink = () => action(shareOrigin() ? 'Copy link' : 'Copy local link',()=>
   copy(pageUrl(),shareOrigin() ? 'Page link' : 'Local link (this computer only)'));
 const viewPage = () => link('View page',formPath(),'outline',true);
+function openProviderSettings() {
+  if(modal.open)modal.close();
+  const content=block('stack',loading('Opening private API settings…'));
+  panel('Research API keys',content);
+  request('research/settings').then(settings=>{
+    if(!modal.open||!content.isConnected)return;
+    const searchKey=input('brave-key','',512,{type:'password',autocomplete:'new-password',spellcheck:'false'});
+    const aiKey=input('claude-key','',512,{type:'password',autocomplete:'new-password',spellcheck:'false'});
+    const model=input('claude-model',settings.model,96,{autocomplete:'off',spellcheck:'false',placeholder:'Exact Claude model ID'});
+    const save=submit('Save for this session'), box=warning();
+    const status=line('Brave: '+(settings.search?'key set':'not set')+' · Claude: '+(settings.ai?'key set':'not set'),'hint');
+    const clear=action('Clear keys',()=>write(box,clear,'Clearing…',async()=>{
+      await request('research/disconnect',{});
+      results=null;
+      modal.close();
+      if(page==='discover')discover();
+      notice('Research keys cleared.');
+    }),'plain');
+    const form=node('form',{on:{submit:e=>{
+      e.preventDefault();
+      const data={};
+      if(searchKey.value.trim())data.searchKey=searchKey.value.trim();
+      if(aiKey.value.trim())data.aiKey=aiKey.value.trim();
+      if(model.value.trim())data.model=model.value.trim();
+      write(box,save,'Saving…',async()=>{
+        await request('research/settings',data);
+        searchKey.value='';aiKey.value='';
+        modal.close();notice('API settings saved for this browser session.');
+        if(page==='discover')discover();
+      });
+    }}},status,field('Brave Search API key',searchKey,'Leave blank to keep the current key.'),
+       field('Claude API key',aiKey,'Leave blank to keep the current key.'),field('Claude model ID',model),box,
+       block('actions',save,clear));
+    content.replaceChildren(line('Keys stay in local server memory for up to eight hours. They are never shown again or saved to disk. Provider charges may apply.'),form);
+  }).catch(e=>{if(content.isConnected){const box=warning();content.replaceChildren(box);report(box,e);}});
+}
+
 function setupGuide() {
   panel('Workspace setup',block('stack',
     block('setup-note',label('Local workspace'),
@@ -141,7 +178,8 @@ function setupGuide() {
       line(shareOrigin() ? 'Public forms are configured at '+intakeOrigin+'. Test your link from another device before sharing it.' :
         'Forms currently work on this computer only. To share them, configure FIELDWORK_INTAKE_PORT and FIELDWORK_INTAKE_ORIGIN in .env and follow the HTTPS instructions in docs/INTAKE.md. Never expose the workspace port.')),
     block('setup-note',label('Optional integrations'),
-      line('Set BRAVE_SEARCH_API_KEY for live search or FIELDWORK_AI_MODEL for local AI drafting. See docs/GMAIL.md to connect your mailbox. Restart Fieldwork after changing .env.')),
+      line('Set your own Brave and Claude keys for research and email drafts. Connect Gmail from the workspace before sending.'),
+      action('Research API keys',openProviderSettings,'outline')),
     link('Explore the demo →','/app?demo=1')));
 }
 
@@ -452,6 +490,44 @@ function researchCard(p,i,fiction) {
     line('Fit is a keyword match, not a buying signal or permission to contact this company.','disclaimer')
   ];
 }
+function outreachCard(prospect,index,data,campaignId) {
+  const box=warning(), result=line('','hint');
+  const to=input('outreach-email',prospect.publishedInbox,254,{type:'email',required:true,autocomplete:'off'});
+  const subject=input('outreach-subject','',140,{required:true});
+  const message=input('outreach-body','',3000,{rows:7,required:true});
+  const consent=node('input',{id:'outreach-permission',type:'checkbox',required:true});
+  const selection={campaignId,searchId:data.searchId,index};
+  const draft=action('Write personalized draft',()=>write(box,draft,'Writing…',async()=>{
+    const response=await request('research/draft',selection);
+    subject.value=response.draft.subject;
+    message.value=response.draft.body;
+    result.textContent='Draft ready. Check each claim against the source before sending.';
+    dirty=true;
+    subject.focus();
+  }),'outline');
+  const review=submit('Review & send');
+  const form=node('form',{class:'stack',on:{input:changed,submit:e=>{
+    e.preventDefault();
+    write(box,review,'Opening review…',async()=>{
+      const proposal=await request('research/review',{...selection,to:to.value.trim().toLowerCase(),
+        subject:subject.value,body:message.value,permission:consent.checked});
+      approveGmailSend(null,proposal,{
+        route:'research/send',title:'Approve this email',done:()=>{
+          dirty=false;
+          review.remove();draft.remove();
+          result.textContent='Email sent through Gmail. Fieldwork blocks repeat outreach to this address.';
+        }
+      });
+    });
+  }}},field('Business email',to,prospect.publishedInbox?'Found in a public search excerpt. Verify it and your permission to contact this recipient.' :
+    'Enter a verified company-domain email address only if you’re permitted to contact it.'),
+    block('actions',draft),field('Subject',subject),field('Message',message),
+    block('gmail-toggle',consent,node('label',{for:'outreach-permission'},'I verified this address and I’m permitted to contact this recipient.')),box,result,review);
+  return block('outreach-card stack',sub('Personalized outreach'),
+    line('Claude sees your offer and the public evidence shown above, not the recipient field. You decide what to send.'),
+    form);
+}
+
 function discover() {
   const c = campaign;
   const demo = owner.demo;
@@ -459,9 +535,9 @@ function discover() {
   const run = action(demo ? 'View sample results' : 'Find prospects',()=>search(),'fw-button');
   const intro = demo ? 'Explore six fictional UK hospitality companies. This fixed sample doesn’t change with your brief.' :
     'Find company websites that match your brief. Check the source before deciding whether there’s a fit.';
-  view('Discover',switcher(),heading('Discover',intro,demo ? go('View inbox →','inbox','outline') : run),
+  view('Discover',switcher(),heading('Discover',intro,demo ? go('View inbox →','inbox','outline') : action('API keys',openProviderSettings),demo ? null : run),
     audienceSummary(c),
-    !demo && line('Search sends criteria from your saved brief to Brave Search. Don’t include private information. Results aren’t saved.','fine-print'),area);
+    !demo && line('Search uses Brave’s public index, not the entire internet. Don’t include private information. Results are temporary.','fine-print'),area);
   function paint(data) {
     const fiction = data.mode === 'demo';
     const items = data.prospects;
@@ -469,17 +545,22 @@ function discover() {
     const more = node('details',{class:'queries'},node('summary',{},'Search terms'),bullets(data.queries));
     area.replaceChildren(block('between results-head',
       label((fiction ? 'Sample companies' : 'Company matches')+' / '+String(items.length).padStart(2,'0')),
-      data.queries.length ? more : null),target);
+      data.queries.length ? more : null),
+      !fiction&&data.ranking==='ai'?line('Claude ordered the top matches. Fit scores still reflect keyword evidence.','hint'):
+        !fiction&&data.ranking==='keywords-fallback'?line('AI ranking was unavailable. Showing keyword-ranked results.','hint'):null,target);
     if (!items.length) return target.append(empty('No matching companies','Try a broader customer description or a nearby city.',go('Edit criteria','campaign')));
     masterDetail(target,items,{kind:'Company',
       drawRow:(p,i)=>[word('index',String(i+1).padStart(2,'0')),
         word('record-main',word('record-name',p.name),
           word('record-caption',p.website.replace(/^https?:\/\//,'').replace(/\/$/,''))),
         word('rank',String(p.score))],
-      drawDetail:(p,i)=>researchCard(p,i,fiction)
+      canSelect:canLeave,
+      drawDetail:(p,i)=>{dirty=false;return [...researchCard(p,i,fiction),!fiction&&data.searchId?outreachCard(p,i,data,c.id):null];}
     });
   }
   async function search() {
+    if(!canLeave())return;
+    dirty=false;
     run.disabled = true;
     run.textContent = 'Searching…';
     area.replaceChildren(loading(demo ? 'Loading the sample companies…' : 'Checking public sources and ranking companies…'));
@@ -496,8 +577,8 @@ function discover() {
       if (!area.isConnected) return;
       if (error.code === 'SEARCH_NOT_CONFIGURED') {
         area.replaceChildren(empty('Live search isn’t connected.',
-          'Set BRAVE_SEARCH_API_KEY in .env and restart Fieldwork. Keep the key out of your browser. You can still build and test your inquiry page without it.',
-          go('Open campaign','campaign','fw-button'),go('View inbox','inbox')));
+          'Enter your Brave Search API key in this private workspace to search for companies.',
+          action('Add API keys',openProviderSettings,'fw-button'),go('View inbox','inbox')));
       } else {
         const box = warning();
         area.replaceChildren(box,action('Try again',()=>search()));
@@ -646,16 +727,16 @@ start(query.get('demo')==='1');
 
 
 let gmailCallbackRead=false;
-function approveGmailSend(message,{approval,preview}){
+function approveGmailSend(message,{approval,preview},{route='gmail/send/'+path(message),title='Approve this reply',done=openGmail}={}){
   const err=warning();
   const confirmSend=action('Approve & send',()=>write(err,confirmSend,'Sending…',async()=>{
-    try { await request('gmail/send/'+path(message),{approval}); }
+    try { await request(route,{approval}); }
     catch(e){ confirmSend.remove(); throw e; }
     modal.close();
-    notice('Reply sent through Gmail.');
-    openGmail();
+    notice('Email sent through Gmail.');
+    done();
   }),'fw-button');
-  panel('Approve this reply',
+  panel(title,
     line('This sends one email now. Nothing is sent if you go back.'),
     node('dl',{class:'gmail-envelope'},
       node('dt',{},'From'),node('dd',{},preview.from),node('dt',{},'To'),node('dd',{},preview.to),

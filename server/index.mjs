@@ -64,7 +64,7 @@ function publicRoute(req) {
   return intakeAssets.has(path) || /^\/(?:f|api\/public\/forms)\/[a-z0-9-]{3,64}$/u.test(path);
 }
 
-export function createApp({ store, mode = 'local', intakeOrigin: origin = null, liveDailyLimit, gmail } = {}) {
+export function createApp({ store, mode = 'local', intakeOrigin: origin = null, liveDailyLimit, gmail, researchOptions } = {}) {
   if (!store) throw new ConfigError('A Fieldwork store is required.');
   if (!['local', 'intake', 'preview'].includes(mode)) throw new ConfigError('Unknown listener mode.');
   const intake = mode === 'intake';
@@ -102,6 +102,7 @@ export function createApp({ store, mode = 'local', intakeOrigin: origin = null, 
     store, mode, intakeOrigin, publicOrigin: intake ? intakeOrigin : undefined,
     secureCookies: secure, liveDailyLimit: mode === 'local' ? liveDailyLimit : 0,
     gmail: mode === 'local' ? gmail : undefined,
+    researchOptions: mode === 'local' ? researchOptions : undefined,
   }));
   function shell(res, filename, next) {
     res.sendFile(join(publicPath, filename), { cacheControl: false, lastModified: false }, (error) => { if (error) next(error); });

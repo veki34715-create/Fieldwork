@@ -1,4 +1,4 @@
-import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto';
+import {randomBytes,createHash,createHmac,createCipheriv,createDecipheriv} from 'node:crypto';
 
 const scopes=['https://www.googleapis.com/auth/gmail.readonly','https://www.googleapis.com/auth/gmail.compose'];
 const authHost='https://accounts.google.com/o/oauth2/v2/auth';
@@ -36,24 +36,30 @@ export function buildReply(lead) {
 }
 const replySubject=subject=>/^re:/i.test(subject)?subject:'Re: '+subject;
 export function encodeReply({from,to,subject,id,body}) {
-  if (!to || email(to)!==to || (from && email(from)!==from) || !msgId(id)) throw error(400,'Gmail could not verify the reply address or thread.');
-  const subjectText=replySubject(subject);
-  // RFC 2047 fold encoded words, not raw user text. Reply-To is never trusted to add another recipient.
+  if (!msgId(id)) throw error(400,'Gmail could not verify the reply thread.');
+  return encodeMessage({from,to,subject:replySubject(subject),id,body});
+}
+function encodeMessage({from,to,subject,id,body}) {
+  if (!to || email(to)!==to || (from && email(from)!==from)) throw error(400,'Gmail could not verify the address.');
   const pieces=[];let chunk='';
-  for(const char of subjectText){
+  for(const char of subject){
     if(Buffer.byteLength(chunk+char)>39){pieces.push(chunk);chunk='';}
     chunk+=char;
   }
   if(chunk)pieces.push(chunk);
   const encoded=pieces.map(p=>'=?UTF-8?B?'+Buffer.from(p).toString('base64')+'?=').join('\r\n ');
   const b64=Buffer.from(body).toString('base64').match(/.{1,76}/g).join('\r\n');
-  return Buffer.from(`${from?`From: ${from}\r\n`:''}To: ${to}\r\nSubject: ${encoded}\r\nIn-Reply-To: ${id}\r\nReferences: ${id}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n`).toString('base64url');
+  const headers=[...(from?['From: '+from]:[]),'To: '+to,'Subject: '+encoded,
+    ...(id?['In-Reply-To: '+id,'References: '+id]:[]),'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64'];
+  return Buffer.from(headers.join('\r\n')+'\r\n\r\n'+b64+'\r\n').toString('base64url');
 }
 
 export function createGmail({store,env=process.env,transport=fetch,compose=buildReply}={}) {
   const key=/^[0-9a-f]{64}$/i.test(env.FIELDWORK_GMAIL_ENCRYPTION_KEY||'')?Buffer.from(env.FIELDWORK_GMAIL_ENCRYPTION_KEY,'hex'):null;
   const client=env.FIELDWORK_GMAIL_CLIENT_ID?.trim(), secret=env.FIELDWORK_GMAIL_CLIENT_SECRET?.trim();
   const configured=Boolean(key&&client&&secret);
+  const outreachApprovals=new Map();
   const oauthState=new Map(), approvals=new Map(), busy=new Set(), saving=new Set(), sending=new Set();
   let tickBusy=false;
   async function json(url, options={}, cap=262144) {
@@ -146,6 +152,7 @@ export function createGmail({store,env=process.env,transport=fetch,compose=build
       store.gmailConnect(owner,seal(key,owner,{refresh:t.refresh_token,address}));
     },
     async disconnect(owner){
+      for(const [id,p] of outreachApprovals)if(p.owner===owner)outreachApprovals.delete(id);
       for(const [id,draft] of approvals)if(draft.owner===owner)approvals.delete(id);
       let refresh;try{ [, {refresh}]=ownerInfo(owner); }catch{/* Always clear local state. */}
       store.gmailDisconnect(owner);
@@ -290,8 +297,56 @@ export function createGmail({store,env=process.env,transport=fetch,compose=build
         throw e;
       }finally{sending.delete(owner);}
     },
+    prepareOutreach(owner,session,{to,subject,body,permission},prospect){
+      if(!configured||store.findSession(session)?.id!==owner)throw error(400,'Reopen Fieldwork and connect Gmail first.');
+      if(permission!==true)throw error(400,'Confirm you verified the address and are permitted to contact this recipient.');
+      if(typeof to!=='string'||to.length>254||email(to)!==to||!to)throw error(400,'Enter one verified business email address.');
+      if(typeof subject!=='string'||!subject.trim()||subject.length>140||/[\u0000-\u001f\u007f]/u.test(subject))throw error(400,'Enter a one-line subject under 140 characters.');
+      const [connection,credentials]=ownerInfo(owner);
+      if(to===credentials.address)throw error(400,'Choose an address other than your connected Gmail mailbox.');
+      const domain=new URL(prospect.website).hostname.replace(/^www\d*\./,'');
+      if(to.split('@')[1]!==domain)throw error(400,'Use a verified address on this company’s website domain.');
+      const digest=createHmac('sha256',key).update('fieldwork-outreach:').update(to).digest('hex');
+      if(store.getOutreachAttempt(owner,digest))throw error(409,'This recipient was already contacted or a send could not be confirmed. Check Gmail Sent before acting.');
+      const preview={from:credentials.address,to,subject:subject.trim(),body:validBody(body)};
+      const now=Date.now();
+      for(const [id,p] of outreachApprovals)if(p.until<=now||p.session===session)outreachApprovals.delete(id);
+      if(outreachApprovals.size>=48)throw error(429,'Too many previews are open. Try again shortly.');
+      const approval=randomBytes(32).toString('base64url');
+      outreachApprovals.set(approval,{owner,session,connection:connection.secret,digest,preview,until:now+5*minute});
+      return {approval,preview,company:prospect.name};
+    },
+    async sendOutreach(owner,session,approval){
+      const p=typeof approval==='string'?outreachApprovals.get(approval):null;
+      if(!configured||!p||p.owner!==owner||p.session!==session||p.until<=Date.now())
+        throw error(409,'Review and approve this exact email again.');
+      outreachApprovals.delete(approval);
+      const [connection,credentials]=ownerInfo(owner);
+      if(connection.secret!==p.connection)throw error(409,'The connected mailbox changed. Review the email again.');
+      if(sending.has(owner)||sending.size>=4)throw error(429,'A send is in progress. Review again later.');
+      sending.add(owner);
+      let reserved=false;
+      try{
+        const access=await accessFor(credentials);
+        if(p.until<=Date.now()||store.findSession(session)?.id!==owner||store.gmailAccount(owner)?.secret!==p.connection)
+          throw error(409,'Approval expired or the mailbox changed. Review the email again.');
+        const raw=encodeMessage(p.preview);
+        const reserve=store.reserveOutreachAttempt(owner,p.digest);
+        if(reserve==='limit')throw error(429,'The workspace has reached its daily limit for new outreach.');
+        if(reserve!=='reserved')throw error(409,'This recipient already has an outreach attempt. Check Gmail Sent.');
+        reserved=true;
+        const sent=await gmail(access,'messages/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({raw})});
+        if(!idOk(sent.id))throw error(502,'Gmail did not confirm the send.');
+        store.confirmOutreachAttempt(owner,p.digest);
+        return {sent:true};
+      }catch(e){
+        if(reserved)throw error(502,'Gmail did not confirm the send. Check Gmail Sent; Fieldwork won’t retry.');
+        throw e;
+      }finally{sending.delete(owner);}
+    },
     async tick(){
       for(const [id,p] of approvals)if(p.until<=Date.now())approvals.delete(id);
+      for(const [id,p] of outreachApprovals)if(p.until<=Date.now())outreachApprovals.delete(id);
       if(!configured||tickBusy)return;
       tickBusy=true;
       try{await Promise.all(store.gmailDue(Date.now()-5*minute).map(({owner})=>this.scan(owner).catch(()=>{})));}

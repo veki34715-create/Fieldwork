@@ -150,7 +150,9 @@ function candidate(row, spec) {
   if (!signals) return;
   const name = sourceTitle.split(/\s+[|—–·-]\s+|\|/).map(x => x.trim())
     .find(x => x.length >= 2 && !/^(?:welcome|home|contact|about us|our services|services)$/i.test(x)) || link.host;
-  return { name: name.slice(0, 80), website: link.website, sourceUrl: link.sourceUrl, sourceTitle, evidence, ...signals };
+  const publishedInbox = (String(row.description).slice(0,1500).match(/(?<![a-z0-9._%+!@-])(?:info|hello|contact|office|sales|enquiries|support)@[a-z0-9.-]+\.[a-z]{2,24}\b/gi)||[])
+    .map(x=>x.toLowerCase()).find(x=>x.split('@')[1]===link.host) || null;
+  return { name: name.slice(0, 80), website: link.website, sourceUrl: link.sourceUrl, sourceTitle, evidence, publishedInbox, ...signals };
 }
 const byFit = (a,b) => b.score - a.score || a.name.localeCompare(b.name, 'en');
 
@@ -163,53 +165,58 @@ async function body(response) {
     chunks.push(chunk);
   }
   const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (!result.web && result.type === 'search' && result.query) return [];
+  if (!result.web && result.type === 'search' && result.query) return {rows:[],more:false};
   if (!Array.isArray(result.web?.results)) throw unavailable();
-  return result.web.results.slice(0, 20);
+  return {rows:result.web.results.slice(0, 20),more:result.query?.more_results_available===true};
 }
 
 // The API admits one live search at a time and enforces run budgets. Space
 // requests across runs. Only the next permitted start time is kept here.
 let nextStart = 0;
-async function search(spec, key, fetchImpl) {
-  const deadline = AbortSignal.timeout(22000);
+async function search(spec, key, fetchImpl, expanded) {
+  const deadline = AbortSignal.timeout(expanded ? 32000 : 22000);
   const unique = new Map();
   for (const [i, query] of spec.queries.entries()) {
-    const signal = AbortSignal.any([deadline, AbortSignal.timeout(6500)]);
-    const url = new URL(endpoint);
-    url.search = new URLSearchParams({ q: query, count: '20', country: 'ALL', result_filter: 'web',
-      search_lang: spec.croatia && i >= 3 ? 'hr' : 'en', safesearch: 'strict', text_decorations: 'false', operators: 'false' });
-    try {
-      if (fetchImpl === fetch) {
-        if (nextStart > Date.now()) await sleep(nextStart - Date.now(), undefined, {signal});
-        nextStart = Date.now() + 1050;
-      }
-      const response = await fetchImpl(url.href, { headers: { Accept: 'application/json', 'X-Subscription-Token': key },
-        cache: 'no-store', redirect: 'error', signal });
-      if (!response.ok) {
-        await response.body?.cancel();
-        if (response.status === 429) throw failure(429, 'SEARCH_RATE_LIMITED', 'The search provider is at its limit. Try again later.');
+    for(let page=0;page<(expanded?2:1);page++) {
+      const signal = AbortSignal.any([deadline, AbortSignal.timeout(6500)]);
+      const url = new URL(endpoint);
+      url.search = new URLSearchParams({ q: query, count: '20', country: 'ALL', result_filter: 'web',
+        search_lang: spec.croatia && i >= 3 ? 'hr' : 'en', safesearch: 'strict', text_decorations: 'false', operators: 'false' });
+      if(page) url.searchParams.set('offset',String(page));
+      try {
+        if (fetchImpl === fetch) {
+          if (nextStart > Date.now()) await sleep(nextStart - Date.now(), undefined, {signal});
+          nextStart = Date.now() + 1050;
+        }
+        const response = await fetchImpl(url.href, { headers: { Accept: 'application/json', 'X-Subscription-Token': key },
+          cache: 'no-store', redirect: 'error', signal });
+        if (!response.ok) {
+          await response.body?.cancel();
+          if (response.status === 429) throw failure(429, 'SEARCH_RATE_LIMITED', 'The search provider is at its limit. Try again later.');
+          throw unavailable();
+        }
+        const {rows,more}=await body(response);
+        for (const row of rows) {
+          const match = candidate(row, spec);
+          if (!match) continue;
+          const host = new URL(match.website).hostname.replace(/^www\d*\./, '');
+          if (!unique.has(host) || match.score > unique.get(host).score) unique.set(host, match);
+        }
+        if(!more)break;
+      } catch (error) {
+        if (signal.aborted || error?.name === 'TimeoutError') throw timedOut();
+        if (error?.code === 'SEARCH_RATE_LIMITED') throw error;
         throw unavailable();
       }
-      for (const row of await body(response)) {
-        const match = candidate(row, spec);
-        if (!match) continue;
-        const host = new URL(match.website).hostname.replace(/^www\d*\./, '');
-        if (!unique.has(host) || match.score > unique.get(host).score) unique.set(host, match);
-      }
-    } catch (error) {
-      if (signal.aborted || error?.name === 'TimeoutError') throw timedOut();
-      if (error?.code === 'SEARCH_RATE_LIMITED') throw error;
-      throw unavailable();
     }
   }
   return { mode: 'live', queries: spec.queries, prospects: [...unique.values()].sort(byFit).slice(0, 30) };
 }
 
-export async function discover(profile = {}, { fetchImpl = fetch, mode = 'live' } = {}) {
+export async function discover(profile = {}, { fetchImpl = fetch, mode = 'live', searchKey, expanded=false } = {}) {
   if (mode === 'demo') return demo();
   if (mode !== 'live') throw failure(400, 'SEARCH_INVALID_MODE', 'Unsupported search mode.');
-  const key = process.env.BRAVE_SEARCH_API_KEY?.trim();
+  const key = searchKey || process.env.BRAVE_SEARCH_API_KEY?.trim();
   if (!key) throw failure(503, 'SEARCH_NOT_CONFIGURED', 'Live search needs BRAVE_SEARCH_API_KEY on the server. Add it and restart, or try the demo.');
-  return search(criteria(profile), key, fetchImpl);
+  return search(criteria(profile), key, fetchImpl, expanded);
 }

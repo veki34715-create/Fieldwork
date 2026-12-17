@@ -308,6 +308,41 @@ try {
     } finally { await p.context().close(); await f.close(); }
   });
 
+  await step('On mobile, private keys enable research and a personalized email requires one explicit Gmail approval', async () => {
+    const f=await gmailSendFixture();
+    const p=await newPage(browser,f.base,mobile);
+    try {
+      await p.goto(f.base+'/app');
+      await useTab(p,'Discover');
+      await p.getByRole('button',{name:'API keys',exact:true}).click();
+      const keys=p.getByRole('dialog',{name:'Research API keys'});
+      await keys.getByLabel('Brave Search API key').fill('fixture-brave-only-secret');
+      await keys.getByLabel('Claude API key').fill('fixture-claude-only-secret');
+      await keys.getByLabel('Claude model ID').fill('claude-fixture-model');
+      await apiResult(p,'/api/research/settings','POST',keys.getByRole('button',{name:'Save for this session'}));
+      await apiResult(p,'/api/discover','POST',p.getByRole('button',{name:'Find prospects',exact:true}));
+      await p.getByRole('heading',{name:'North Roof',exact:true}).waitFor();
+      assert.equal(await p.getByLabel('Business email').inputValue(),'info@north-roof.example.org');
+      await apiResult(p,'/api/research/draft','POST',p.getByRole('button',{name:'Write personalized draft'}));
+      assert.match(await p.getByLabel('Message',{exact:true}).inputValue(),/roofing installation in Madrid/);
+      await p.getByLabel(/I verified this address/).check();
+      const review=p.getByRole('button',{name:'Review & send',exact:true});
+      const preview=p.getByRole('dialog',{name:'Approve this email'});
+      await review.click();
+      await preview.getByText('info@north-roof.example.org',{exact:true}).waitFor();
+      await fits(p,'outreach approval at mobile size');
+      assert.equal(f.remote.sent.length,0);
+      await preview.getByRole('button',{name:'Back to editing'}).click();
+      await p.getByLabel('Message',{exact:true}).fill('Hi North Roof, would you like to discuss website design?');
+      await review.click();
+      await preview.getByText('Hi North Roof, would you like to discuss website design?',{exact:true}).waitFor();
+      assert.equal(f.remote.sent.length,0);
+      await apiResult(p,'/api/research/send','POST',preview.getByRole('button',{name:'Approve & send',exact:true}));
+      await p.getByText('Email sent through Gmail. Fieldwork blocks repeat outreach to this address.',{exact:true}).waitFor();
+      assert.equal(f.remote.sent.length,1);
+    } finally { await p.context().close(); await f.close(); }
+  });
+
   assert.deepEqual(issues, [], 'Browser emitted no page errors, failed assets, or outside-origin requests');
   console.log(`Browser checks passed in Chromium ${browser.version()}. No external traffic or credentials were used.`);
 } catch (error) {

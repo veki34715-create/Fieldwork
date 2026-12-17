@@ -65,9 +65,20 @@ The local model receives the business brief. Gmail drafting is a separate opt-in
 
 Set `BRAVE_SEARCH_API_KEY` from the [Brave Search API dashboard](https://api-dashboard.search.brave.com/). Save a campaign, then choose **Discover → Find prospects**. Search by customer type and location (e.g. “independent cafés” and “London”), not your own trade. Use public criteria only: the search provider receives the queries.
 
-Each run can make up to five requests and show up to 30 matching sites. The default local budget is 20 runs per UTC day. Set `FIELDWORK_SEARCH_DAILY_LIMIT=0` to disable live search. Check provider-side spending limits too. [How ranking, filtering and provider terms work](docs/RESEARCH.md).
+With an environment key, each run can make up to five requests and show up to 30 matching sites. The default local budget is 20 runs per UTC day. Set `FIELDWORK_SEARCH_DAILY_LIMIT=0` to disable live search. Check provider-side spending limits too. [How ranking, filtering and provider terms work](docs/RESEARCH.md).
 
-Results are transient, not saved to the Inbox. A matching site is **not** evidence of purchase intent or permission to email. Fieldwork does not crawl every site or send outreach to search results. The separate Inbox score reflects form answers, not a probability of conversion.
+Results are transient, not saved to the Inbox. A matching site is **not** evidence of purchase intent or permission to email. Fieldwork searches Brave’s public index; it cannot search the entire web and never fetches result URLs on your behalf. The separate Inbox score reflects form answers, not a probability of conversion.
+
+### AI prospect outreach
+
+In **Discover → API keys**, enter a [Brave Search API key](https://api-dashboard.search.brave.com/), an [Anthropic Claude API key](https://console.anthropic.com/) and an exact Claude model ID enabled for that key. The keys are write-only in the UI and kept in local server memory for this browser session for up to eight hours. They are cleared when the server restarts, when you exit the workspace session, or when you choose **Clear keys**. With a Brave key entered in the UI, each run can use a second results page when the provider indicates there is more to read, up to 10 requests total (up to 200 provider requests per day at the default run cap). Provider usage may incur charges.
+
+1. Save your campaign and choose **Find prospects**. With Claude configured, Fieldwork asks it to rank the top twelve results using your saved criteria and public excerpts (one optional model request). If ranking fails, it keeps the original keyword order. Open a company and verify its source. A published generic business inbox may be suggested if it appears directly in a search excerpt and matches the company domain. Addresses are never guessed.
+2. Select **Write personalized draft** for that prospect. Claude receives your business name, saved offer, public company name, site and a short public excerpt with email addresses removed. Do not include private details in your offer. Verify the source and edit anything the model gets wrong.
+3. Enter or verify a company-domain email address. Only continue if you have permission to contact that recipient and have checked any applicable rules. Connect Gmail using [the Gmail guide](docs/GMAIL.md).
+4. **Review & send** shows the exact sender, recipient, subject and message. **Approve & send** is a separate action that sends only that email. The app does not send batches, schedule follow-ups or retry on an uncertain result.
+
+New outreach is limited to five attempted sends per workspace in any 24 hours, with at most one attempt per recipient as recorded in the local database under the current Gmail encryption key. The database stores a keyed digest of the address and delivery state, not the new outreach body; Gmail stores the sent message. Check Gmail Sent before acting on an uncertain result. Search and an AI-generated draft do not grant permission to email. No live Gmail or search traffic is used in the test suite.
 
 ### Gmail
 
